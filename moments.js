@@ -8,6 +8,11 @@
 window.BX_MOMENTS = [
   {
     "date": "2026-12-02",
+    "title": "我不是托",
+    "body": "又是一个十连出了，这我真怕了😰<p><img src=\"media/1796643037521-mn968.png\" alt=\"图片1\"></p><p><img src=\"media/1796643041079-2btfq.png\" alt=\"图片2\"></p>"
+  },
+  {
+    "date": "2026-12-02",
     "title": "我去",
     "body": "<p><img src=\"media/1796178649845-hkccx.png\" alt=\"图片1\"></p>"
   },
