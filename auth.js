@@ -320,12 +320,29 @@
       });
     },
 
-    comments: function (post) {
-      return fetch(WORKER + "/comments?post=" + encodeURIComponent(post))
-        .then(function (r) { return r.json(); })
+    comments: function (post, tries) {
+      var n = tries || 0;
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+      return fetch(WORKER + "/comments?post=" + encodeURIComponent(post),
+        ctrl ? { signal: ctrl.signal } : undefined)
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          return r.json();
+        })
         .then(function (data) {
           if (!data || !data.ok) throw new Error((data && data.error) || "取评论失败");
           return data.items || [];
+        })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          /* Cloudflare 的边在国内时通时不通，抖动一次就重试一次 */
+          if (n < 1 && e && e.name !== "AbortError" && e instanceof TypeError) {
+            return auth.comments(post, n + 1);
+          }
+          if (e && e.name === "AbortError") throw new Error("接口十二秒没有回应，开代理再试");
+          if (e instanceof TypeError) throw new Error("连不上 api.bxzero.cn，刷新或开代理再试");
+          throw e;
         });
     },
 

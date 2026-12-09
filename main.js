@@ -25,6 +25,10 @@
       a.classList.toggle("is-active", a.dataset.view === name);
     });
     document.body.dataset.view = name;
+    /* 筛选扇形钮只在首页出现 */
+    var fabEl = document.getElementById("ch-fab");
+    if (fabEl) fabEl.hidden = name !== "home";
+    if (name === "home") renderHome();
     if (name === "account") renderAccount();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -287,11 +291,15 @@
 
   /* ---------- 首页：左侧时间线 ---------- */
 
-  var homeNav = document.getElementById("home-nav");
-  var homeBody = document.getElementById("home-body");
+  var homeFeed = document.getElementById("ch-feed");
+  var chFilter = document.getElementById("ch-filter");
+  var chCount = document.getElementById("ch-count");
+  var chFab = document.getElementById("ch-fab");
+  var chFabLabel = document.getElementById("ch-fab-label");
   var toolList = document.getElementById("tool-list");
   var HOME = window.BX_HOME || {};
   var tlItems = [];
+  var feedFilter = "all";
 
   var KIND_LABEL = { post: "动态", tool: "工具", note: "随笔" };
 
@@ -328,42 +336,174 @@
     return out;
   }
 
-  function showHomeItem(i) {
-    var it = tlItems[i];
-    if (!it || !homeBody) return;
-    Array.prototype.forEach.call(homeNav.querySelectorAll(".tl-item"), function (b) {
-      b.classList.toggle("is-on", Number(b.dataset.i) === i);
-    });
-    var titleHtml = it.href
-      ? '<h4><a class="info-link" href="' + esc(it.href) + '"' +
-        (it.kind === "post" ? "" : ' target="_blank" rel="noopener"') + ">" + esc(it.title) + "</a></h4>"
-      : "<h4>" + esc(it.title) + "</h4>";
-    /* 手写条目的说明文字放中栏；动态的正文在右侧预览里，中栏只留标题 */
-    var descHtml = it.kind !== "post" && it.desc
-      ? '<p class="info-desc">' + inline(it.desc) + "</p>"
-      : "";
-    var goText = "";
-    if (it.kind === "post") goText = "点击标题读全文 ↑";
-    else if (it.kind === "tool" && it.href) goText = "点击标题跳转工具网站";
-    var goHtml = goText ? '<span class="info-go">' + goText + "</span>" : "";
-    var side = it.bodyHtml
-      ? '<div class="info-peek">' +
-        '<div class="info-meta"><time>' + esc(it.date.replace(/-/g, ".")) + "</time>" +
-        '<span class="info-kind">' + esc(KIND_LABEL[it.kind] || it.kind) + "</span></div>" +
-        "<h5>" + inline(it.title || "（无标题）") + "</h5>" +
-        '<div class="info-peek-body">' + it.bodyHtml + "</div>" +
-        "</div>"
-      : "";
-    homeBody.classList.toggle("is-textonly", !it.bodyHtml);
-    homeBody.innerHTML =
-      '<div class="info-item" data-i="' + i + '">' +
-      '<div class="info-meta"><time>' + esc(it.date.replace(/-/g, ".")) + "</time>" +
-      '<span class="info-kind">' + esc(KIND_LABEL[it.kind] || it.kind) + "</span></div>" +
-      titleHtml +
-      descHtml +
-      goHtml +
+  var FILTER_LABEL = { all: "全部", pic: "图片", text: "文字" };
+
+  function cardOf(it, i) {
+    var hasPic = !!it.cover;
+    var href = it.href || "";
+    var dateText = esc(String(it.date || "").replace(/-/g, "."));
+    var kindCn = KIND_LABEL[it.kind] || it.kind;
+    var external = it.kind !== "post";
+    var titleHtml = href
+      ? '<a class="ch-title-link" href="' + esc(href) + '"' + (external ? ' target="_blank" rel="noopener"' : "") + ">" + esc(it.title || "（无标题）") + "</a>"
+      : "<span>" + esc(it.title || "（无标题）") + "</span>";
+    var foot =
+      '<div class="ch-foot">' +
+      '<span class="ch-who">' + dateText + "</span>" +
+      '<span class="ch-meta">' + esc(kindCn) + "</span>" +
+      "</div>";
+
+    if (hasPic) {
+      return '<article class="ch-card ch-card-pic in" data-i="' + i + '" data-f="pic">' +
+        '<div class="ch-tag"><span class="ch-dot"></span>Pic.</div>' +
+        '<a class="ch-shot" href="' + esc(href || "#") + '"' + (external ? ' target="_blank" rel="noopener"' : "") + ">" +
+        '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' +
+        "</a>" +
+        '<div class="ch-body"><h3>' + titleHtml + "</h3>" +
+        (it.desc ? "<p>" + esc(it.desc) + "</p>" : "") +
+        "</div>" +
+        foot +
+        "</article>";
+    }
+
+    var brief = it.desc ? esc(it.desc.slice(0, 56)) : "";
+    /* 色块本身就是这张卡的脸面，标题与摘要在这一处说清就够了，
+       下面再摆一遍正文区只是把同样的字重复两回 */
+    var banTitle = href
+      ? '<a class="ch-ban-link" href="' + esc(href) + '"' + (external ? ' target="_blank" rel="noopener"' : "") + ">" + esc(it.title || "（无标题）") + "</a>"
+      : esc(it.title || "（无标题）");
+    return '<article class="ch-card" data-i="' + i + '" data-f="text">' +
+      '<div class="ch-tag"><span class="ch-dot"></span>Text.</div>' +
+      '<div class="ch-ban' + (it.kind === "tool" ? " is-tool" : "") + '">' +
+      '<div class="ch-ban-big">' + banTitle +
+      (brief ? "<small>" + brief + "</small>" : "") +
       "</div>" +
-      side;
+      "</div>" +
+      foot +
+      "</article>";
+  }
+
+  function countOf(f) {
+    return tlItems.filter(function (it) {
+      return f === "all" || (it.cover ? "pic" : "text") === f;
+    }).length;
+  }
+
+  function updateCount() {
+    if (!chCount) return;
+    var total = tlItems.length;
+    chCount.textContent = feedFilter === "all"
+      ? total + " 条"
+      : countOf(feedFilter) + " / " + total + " 条";
+  }
+
+  /* 窄屏一列、宽屏两列；按顺序轮流塞进每一列，
+     这样第一行就是 1、2 两张，从上往下读时间严格递减 */
+  function colsNow() {
+    return window.innerWidth <= 900 ? 1 : 2;
+  }
+
+  function paintFeed() {
+    if (!homeFeed) return;
+    var list = tlItems.filter(function (it) {
+      return feedFilter === "all" || (it.cover ? "pic" : "text") === feedFilter;
+    });
+    if (!list.length) {
+      homeFeed.innerHTML = '<p class="ch-empty">这里还没有内容。</p>';
+      updateCount();
+      return;
+    }
+    var n = colsNow();
+    var buckets = [];
+    var heights = [];
+    for (var c = 0; c < n; c++) { buckets.push([]); heights.push(0); }
+    /* 按估算高度往矮的那一列放，两列底部才差不多齐。
+       交替分列（0,2,4 → 左 / 1,3,5 → 右）遇到图文混排会把一列
+       提前堆满，另一列还空着一截，时间看着就跳了。
+       图卡按 420 估、文字卡按 190 估，够用了。 */
+    list.forEach(function (it) {
+      var target = 0;
+      for (var c = 1; c < n; c++) if (heights[c] < heights[target]) target = c;
+      buckets[target].push(cardOf(it, tlItems.indexOf(it)));
+      heights[target] += it.cover ? 420 : 190;
+    });
+    homeFeed.innerHTML = buckets.map(function (bk) {
+      return '<div class="ch-col">' + bk.join("") + "</div>";
+    }).join("");
+    updateCount();
+  }
+
+  function applyFilter(f) {
+    feedFilter = f;
+    if (chFabLabel) chFabLabel.textContent = FILTER_LABEL[f] || "全部";
+    if (chFilter) {
+      Array.prototype.forEach.call(chFilter.querySelectorAll(".ch-f"), function (btn) {
+        btn.classList.toggle("is-on", btn.dataset.f === f);
+      });
+    }
+    paintFeed();
+    wireCards();
+  }
+
+  /* 滚动进场 + 悬停微倾 */
+  var feedIO = null;
+
+  function wireCards() {
+    if (!homeFeed) return;
+    var cards = Array.prototype.slice.call(homeFeed.querySelectorAll(".ch-card"));
+    if (window.IntersectionObserver) {
+      if (!feedIO) {
+        feedIO = new IntersectionObserver(function (list) {
+          list.forEach(function (e) {
+            if (!e.isIntersecting) return;
+            var el = e.target;
+            /* 同一批里错开 0/80/160/240ms，一张接一张冒出来 */
+            var k = Number(el.dataset.k || 0) % 4;
+            setTimeout(function () { el.classList.add("in"); }, k * 80);
+            /* 露过一次就不再管它，往回滚不会重播 */
+            feedIO.unobserve(el);
+          });
+        }, { rootMargin: "0px 0px -60px 0px", threshold: 0.08 });
+      }
+      cards.forEach(function (c, i) {
+        c.classList.remove("in");
+        c.dataset.k = String(i);
+      });
+      /* 先让「未进场」的初始姿态上屏一帧，再开始观察，
+         否则浏览器会把初始态和 .in 合并成一次样式计算，动画不会播 */
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          cards.forEach(function (c) { feedIO.observe(c); });
+        });
+      });
+      /* 兜底：观察器不回调时，1.2 秒后把已在视口里的补上 */
+      setTimeout(function () {
+        Array.prototype.forEach.call(homeFeed.querySelectorAll(".ch-card:not(.in)"), function (c) {
+          if (c.getBoundingClientRect().top < window.innerHeight) c.classList.add("in");
+        });
+      }, 1200);
+    }
+    cards.forEach(function (card) {
+      if (card.dataset.tilt) return;
+      card.dataset.tilt = "1";
+      var raf = 0;
+      card.addEventListener("pointermove", function (e) {
+        if (window.matchMedia("(hover: none)").matches) return;
+        var r = card.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width - 0.5;
+        var py = (e.clientY - r.top) / r.height - 0.5;
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          card.style.setProperty("--rx", (px * 5).toFixed(2) + "deg");
+          card.style.setProperty("--ry", (-py * 5).toFixed(2) + "deg");
+          raf = 0;
+        });
+      });
+      card.addEventListener("pointerleave", function () {
+        card.style.setProperty("--rx", "0deg");
+        card.style.setProperty("--ry", "0deg");
+      });
+    });
   }
 
   function applySlab(id, val, dEn, dCn) {
@@ -375,22 +515,24 @@
   }
 
   function renderHome() {
+    /* 下拉刷新会重新拉 home.js，所以每次都从全局取一遍 */
+    HOME = window.BX_HOME || {};
     applySlab("slab-home", HOME.slab && HOME.slab.home, "INFORMATION", "情报");
-    if (!homeNav || !homeBody) return;
+    if (!homeFeed) return;
     tlItems = buildTimeline();
+    tlItems.forEach(function (it) {
+      if (!it.cover && it.kind === "post" && it.bodyHtml) {
+        /* 正文里没图，就按文字卡处理 */
+        it.cover = "";
+      }
+    });
     if (!tlItems.length) {
-      homeNav.innerHTML = "";
-      homeBody.innerHTML = '<p class="info-empty">还没有条目。</p>';
+      homeFeed.innerHTML = '<p class="ch-empty">还没有条目。</p>';
+      updateCount();
       return;
     }
-    homeNav.innerHTML = '<ol class="tl">' + tlItems.map(function (it, i) {
-      return '<li><button class="tl-item' + (i === 0 ? " is-on" : "") + '" type="button" data-i="' + i + '">' +
-        '<span class="tl-date">' + esc(it.date.replace(/-/g, ".")) + "</span>" +
-        '<span class="tl-title">' + esc(it.title) + "</span>" +
-        '<span class="tl-kind">' + esc(KIND_LABEL[it.kind] || it.kind) + "</span>" +
-        "</button></li>";
-    }).join("") + "</ol>";
-    showHomeItem(0);
+    paintFeed();
+    wireCards();
   }
 
   function renderTools() {
@@ -410,13 +552,40 @@
     }).join("");
   }
 
-  if (homeNav) {
-    homeNav.addEventListener("click", function (e) {
-      var btn = e.target.closest(".tl-item");
-      if (!btn) return;
-      showHomeItem(Number(btn.dataset.i));
+  if (chFilter) {
+    chFilter.addEventListener("click", function (e) {
+      var b = e.target.closest(".ch-f");
+      if (!b) return;
+      applyFilter(b.dataset.f);
     });
   }
+
+  if (chFab) {
+    var fabCore = document.getElementById("ch-fab-core");
+    if (fabCore) fabCore.addEventListener("click", function () { chFab.classList.toggle("open"); });
+    Array.prototype.forEach.call(chFab.querySelectorAll(".ch-fab-item"), function (b) {
+      b.addEventListener("click", function () {
+        applyFilter(b.dataset.f);
+        chFab.classList.remove("open");
+      });
+    });
+  }
+
+  /* 窗口跨过 900px 时重排，避免一列/两列的分配错位 */
+  var lastCols = colsNow();
+  var resizeTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      var n = colsNow();
+      if (n === lastCols) return;
+      lastCols = n;
+      if (document.body.dataset.view === "home") {
+        paintFeed();
+        wireCards();
+      }
+    }, 160);
+  });
 
   renderHome();
   renderTools();
@@ -1085,3 +1254,170 @@ var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11
   /* 站主带着票打开页面时不计数，游客每次打开汇报一次 */
   if (window.BXAuth && window.BXAuth.hit) window.BXAuth.hit();
 })();
+
+/* ---------------- 下拉刷新 ----------------
+   页面停在最顶上时继续往上拉，拉出顶部的圆弧；
+   拉过阈值松手就重新拉一次 home.js 与 moments.js，转两圈后弹提示。
+   桌面端用滚轮向上滚模拟同样的手感。 */
+
+var puller = null;
+var toastBox = null;
+var toastText = null;
+var PULL_TRIGGER = 96;
+var PULL_MAX = 130;
+var pullOn = false;
+var pullStart = 0;
+var pullDist = 0;
+var pullBusy = false;
+var wheelAcc = 0;
+var wheelTimer = 0;
+var toastTimer = 0;
+
+function pullNode() {
+  if (!puller) puller = document.getElementById("puller");
+  return puller;
+}
+
+function toastNode() {
+  if (!toastBox) toastBox = document.getElementById("toast");
+  return toastBox;
+}
+
+function pullAllowed() {
+  if (!pullNode() || pullBusy) return false;
+  /* 用地址栏判断是不是首页，比 dataset 稳：首屏路由没跑完时 dataset 可能还是空的 */
+  var h = location.hash || "";
+  return h === "" || h === "#" || h === "#/home";
+}
+
+/* d 是手指真实的位移，回弹用指数阻尼，越拉越沉 */
+function setPull(d) {
+  var el = pullNode();
+  if (!el) return;
+  pullDist = d;
+  var damp = PULL_MAX * (1 - Math.exp(-d / PULL_MAX));
+  el.style.transform = "translateY(" + (damp - 56) + "px)";
+  el.style.opacity = String(Math.min(damp / 56, 1));
+  el.style.setProperty("--spin", damp * 4.2 + "deg");
+  document.body.classList.toggle("is-pulling", damp > 4);
+}
+
+/* 没拉够就缩回去 */
+function endPull() {
+  var el = pullNode();
+  pullOn = false;
+  document.body.classList.remove("is-pulling");
+  document.body.classList.remove("is-refreshing");
+  if (!el) return;
+  el.style.transition = "transform .34s cubic-bezier(.22, .68, .28, 1), opacity .34s ease";
+  el.style.transform = "translateY(-64px)";
+  el.style.opacity = "0";
+  setTimeout(function () { el.style.transition = ""; }, 380);
+}
+
+function showToast(msg) {
+  var box = toastNode();
+  if (!box) return;
+  if (!toastText) toastText = document.getElementById("toast-text");
+  if (toastText) toastText.textContent = msg;
+  box.classList.add("is-show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { box.classList.remove("is-show"); }, 2600);
+}
+
+/* 重新拉数据文件，带时间戳绕过缓存；两个都到齐或超时都算完成 */
+function refetchData() {
+  return new Promise(function (resolve) {
+    var stamp = Date.now();
+    var left = 2;
+    var fired = false;
+    function done() {
+      if (fired) return;
+      if (--left > 0) return;
+      fired = true;
+      resolve();
+    }
+    ["home.js", "moments.js"].forEach(function (f) {
+      var s = document.createElement("script");
+      s.src = f + "?t=" + stamp;
+      s.onload = s.onerror = function () { s.remove(); done(); };
+      document.head.appendChild(s);
+    });
+    setTimeout(done, 3500);
+  });
+}
+
+function doRefresh() {
+  if (pullBusy) return;
+  pullBusy = true;
+  pullOn = false;
+  wheelAcc = 0;
+  document.body.classList.remove("is-pulling");
+  document.body.classList.add("is-refreshing");
+  var el = pullNode();
+  if (el) {
+    el.style.transition = "";
+    el.style.transform = "translateY(4px)";
+    el.style.opacity = "1";
+  }
+  setTimeout(function () {
+    endPull();
+    /* 先弹提示，再慢慢拉数据：网络卡住也不会看不到反馈 */
+    showToast("已经是最新啦");
+    refetchData().then(function () {
+      if (document.body.dataset.view === "home") renderHome();
+      pullBusy = false;
+    }).catch(function () {
+      pullBusy = false;
+    });
+  }, 900);
+}
+
+function initPull() {
+  /* 节点在 main.js 之后才输出，只能等 DOM 就绪再取 */
+  puller = document.getElementById("puller");
+  toastBox = document.getElementById("toast");
+  toastText = document.getElementById("toast-text");
+  if (!puller) return;
+
+  window.addEventListener("touchstart", function (e) {
+    if (!pullAllowed() || window.scrollY > 0) return;
+    pullStart = e.touches[0].clientY;
+    pullOn = true;
+  }, { passive: true });
+
+  window.addEventListener("touchmove", function (e) {
+    if (!pullOn || !pullAllowed()) return;
+    var raw = e.touches[0].clientY - pullStart;
+    if (raw <= 0) { setPull(0); return; }
+    setPull(Math.min(raw, PULL_MAX * 2));
+  }, { passive: true });
+
+  window.addEventListener("touchend", function () {
+    if (!pullOn) return;
+    var hit = pullDist > PULL_TRIGGER;
+    pullOn = false;
+    if (hit) doRefresh(); else endPull();
+  });
+
+  window.addEventListener("wheel", function (e) {
+    if (!pullAllowed() || window.scrollY > 0 || e.deltaY >= 0) return;
+    if (wheelAcc === 0) pullOn = true;
+    wheelAcc += -e.deltaY;
+    setPull(Math.min(wheelAcc, PULL_MAX * 2));
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(function () {
+      if (!pullOn) return;
+      var hit = pullDist > PULL_TRIGGER * 0.9;
+      pullOn = false;
+      wheelAcc = 0;
+      if (hit) doRefresh(); else endPull();
+    }, 120);
+  }, { passive: true });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initPull);
+} else {
+  initPull();
+}
