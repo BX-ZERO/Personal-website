@@ -43,6 +43,13 @@ window.BX_HOME = {
       "desc": "",
       "href": "https://quiz.bxzero.cn/",
       "tag": "WEB TOOL"
+    },
+    {
+      "cn": "背单词",
+      "en": "bx-vocabulary",
+      "desc": "",
+      "href": "https://bx-zero.github.io/bx-vocabulary/",
+      "tag": "TOOL"
     }
   ],
   "music": {
