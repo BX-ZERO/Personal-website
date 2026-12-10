@@ -85,6 +85,13 @@ window.BX_HOME = {
   },
   "entries": [
     {
+      "date": "2026-12-10",
+      "kind": "tool",
+      "title": "背单词",
+      "desc": "byd墨墨怎么没又雅思词汇真经啊",
+      "href": "https://bx-zero.github.io/bx-vocabulary/"
+    },
+    {
       "date": "2026-11-19",
       "kind": "note",
       "title": "斥巨资买了个域名",
