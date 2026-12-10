@@ -88,7 +88,7 @@ window.BX_HOME = {
       "date": "2026-12-10",
       "kind": "tool",
       "title": "背单词",
-      "desc": "byd墨墨怎么没又雅思词汇真经啊",
+      "desc": "byd墨墨手机端怎么没有《雅思词汇真经》啊，还得在网页端弄，直接请出大肥鱼。",
       "href": "https://bx-zero.github.io/bx-vocabulary/"
     },
     {
