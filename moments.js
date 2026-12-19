@@ -7,6 +7,11 @@
 
 window.BX_MOMENTS = [
   {
+    "date": "2026-12-19",
+    "title": "严肃入脑",
+    "body": "<p>看完剧情不入脑的是这个：👍</p><p>上一次入脑的角色还是流萤呢。</p><p><img src=\"media/1797693885182-pnjiy.jpg\" alt=\"图片2\"><img src=\"media/1797693881421-044es.jpg\" alt=\"图片1\"><img src=\"media/1797693892332-3hgd3.jpg\" alt=\"图片4\"><img src=\"media/1797693898084-eiurz.jpg\" alt=\"图片5\"></p>"
+  },
+  {
     "date": "2026-12-07",
     "title": "我不是托",
     "body": "又是一个十连出了，这我真怕了😰<p><img src=\"media/1796643037521-mn968.png\" alt=\"图片1\"></p><p><img src=\"media/1796643041079-2btfq.png\" alt=\"图片2\"></p>"
