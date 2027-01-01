@@ -43,13 +43,6 @@ window.BX_HOME = {
       "desc": "",
       "href": "https://quiz.bxzero.cn/",
       "tag": "WEB TOOL"
-    },
-    {
-      "cn": "背单词",
-      "en": "bx-vocabulary",
-      "desc": "",
-      "href": "https://bx-zero.github.io/bx-vocabulary/",
-      "tag": "TOOL"
     }
   ],
   "music": {
@@ -84,13 +77,6 @@ window.BX_HOME = {
     }
   },
   "entries": [
-    {
-      "date": "2026-12-10",
-      "kind": "tool",
-      "title": "背单词",
-      "desc": "byd墨墨手机端怎么没有《雅思词汇真经》啊，还得在网页端弄，直接请出大肥鱼。",
-      "href": "https://bx-zero.github.io/bx-vocabulary/"
-    },
     {
       "date": "2026-11-19",
       "kind": "note",
